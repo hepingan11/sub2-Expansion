@@ -5,6 +5,8 @@ description: Implemented changes that still need manual verification
 
 # Pending Tests
 
+- 画布图片下载：生成或导入 GIF 后，分别从节点工具栏、多图主图及备选图下载，文件应保留 `.gif` 扩展名和原有动画；切换主图、刷新后再次下载也应正确。PNG、JPEG、WebP 下载应继续保留对应格式。
+
 - sub2api 登录：配置 `SUB2API_URL` 后，浏览器应只请求本站 `/auth-api`，由 Nginx 代理登录、登出、会话校验和 Key 列表请求，且 `SUB2API_ADMIN_KEY` 不得出现在 `config.js`。未登录访问任意业务页面应立即跳转登录页；有效会话刷新后应通过服务端校验并恢复，失效会话应返回登录页。登录后必须选择本地文件夹，拒绝授权时不能进入画布。不同账号的画布、素材、配置和媒体文件应互相隔离；退出后重新登录另一账号不应看到前一账号数据。首个 AI 渠道应默认使用 `${SUB2API_URL}/v1`，并在账号存在 active API Key 时自动填充。
 - 本地文件夹授权：登录完成后应在独立的“连接本地工作区”页面中由用户点击按钮打开选择器；取消系统选择器不应显示错误提示，使用非 `localhost` 的 HTTP 地址时应明确提示需要 HTTPS。
 - 本地开发登录代理：根目录 `.env` 配置 `SUB2API_URL` 后，重启 Vite 开发服务，登录请求应由 `/auth-api/api/v1/auth/login` 转发到该地址；前端运行时配置中不得出现 `SUB2API_ADMIN_KEY`。
