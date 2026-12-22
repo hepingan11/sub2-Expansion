@@ -1,4 +1,4 @@
-import { SUB2API_URL } from "@/constant/runtime-config";
+import { SUB2API_BROWSER_BASE_URL, SUB2API_URL } from "@/constant/runtime-config";
 import type { ApiCallFormat } from "@/stores/use-config-store";
 
 type ApiEnvelope<T> = { code?: number; data?: T; message?: string };
@@ -33,7 +33,8 @@ function auth(token: string) {
 
 export function sub2apiChannelBaseUrl() {
     if (!SUB2API_URL) throw new Error("管理员尚未配置 SUB2API_URL");
-    return `${SUB2API_URL.replace(/\/api\/v1$/i, "")}/v1`;
+    // Keep the container-only upstream address on the server. The browser talks to nginx on the current origin.
+    return SUB2API_BROWSER_BASE_URL;
 }
 
 export function loginSub2api(email: string, password: string) {

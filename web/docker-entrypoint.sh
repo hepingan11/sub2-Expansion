@@ -79,4 +79,22 @@ location = /auth-api/v1/models {
     proxy_set_header X-Forwarded-Proto \$scheme;
     proxy_ssl_server_name on;
 }
+location ^~ /auth-api/v1/ {
+    proxy_pass ${SUB2API_URL}/v1/;
+    proxy_set_header Host \$proxy_host;
+    proxy_set_header X-Real-IP \$remote_addr;
+    proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto \$scheme;
+    proxy_ssl_server_name on;
+    proxy_buffering off;
+}
+location ^~ /auth-api/v1beta/ {
+    proxy_pass ${SUB2API_URL}/v1beta/;
+    proxy_set_header Host \$proxy_host;
+    proxy_set_header X-Real-IP \$remote_addr;
+    proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto \$scheme;
+    proxy_ssl_server_name on;
+    proxy_buffering off;
+}
 EOF

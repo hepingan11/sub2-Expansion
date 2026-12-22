@@ -4,6 +4,7 @@ import { persist } from "zustand/middleware";
 import { nanoid } from "nanoid";
 
 import i18n from "@/i18n";
+import { SUB2API_BROWSER_BASE_URL, SUB2API_URL } from "@/constant/runtime-config";
 
 export type ApiCallFormat = "openai" | "gemini" | "grok" | "anthropic";
 export type ModelCapability = "image" | "video" | "text" | "audio";
@@ -268,7 +269,9 @@ export const useConfigStore = create<ConfigStore>()(
                     config: {
                         ...config,
                         channelMode: "local",
-                        apiFormat: normalizeApiFormat(config.apiFormat),
+                        apiFormat: normalizeApiFormat(channels[0]?.apiFormat || config.apiFormat),
+                        baseUrl: channels[0]?.baseUrl || config.baseUrl,
+                        apiKey: channels[0]?.apiKey || config.apiKey,
                         channels,
                         models,
                         imageModel: normalizeModelOptionValue(config.imageModel || config.model, channels),
@@ -455,6 +458,22 @@ export function resolveModelRequestConfig(config: AiConfig, value: string) {
     };
 }
 
+function normalizeSub2apiChannelBaseUrl(baseUrl: string | undefined, groupId?: number) {
+    const value = baseUrl?.trim() || "";
+    if (!value || value === SUB2API_BROWSER_BASE_URL) return value;
+    const configured = SUB2API_URL.trim().replace(/\/v1\/?$/i, "").replace(/\/+$/, "").toLowerCase();
+    const current = value.replace(/\/v1\/?$/i, "").replace(/\/+$/, "").toLowerCase();
+    if (configured && current === configured) return SUB2API_BROWSER_BASE_URL;
+    if (groupId != null) {
+        try {
+            if (new URL(value).hostname.toLowerCase() === "host.docker.internal") return SUB2API_BROWSER_BASE_URL;
+        } catch {
+            // Keep a non-URL value unchanged and let the normal readiness check report it.
+        }
+    }
+    return value;
+}
+
 function normalizeChannels(config: AiConfig) {
     const persistedChannels = Array.isArray(config.channels) ? config.channels : [];
     const channels = persistedChannels.map((channel, index) =>
@@ -462,6 +481,7 @@ function normalizeChannels(config: AiConfig) {
             ...channel,
             id: channel.id || (index === 0 ? "default" : `channel-${index + 1}`),
             name: channel.name || (index === 0 ? i18n.t("config.channels.defaultName") : i18n.t("config.channels.indexedName", { index: index + 1 })),
+            baseUrl: normalizeSub2apiChannelBaseUrl(channel.baseUrl, channel.groupId),
             models: normalizeChannelModels(channel.models),
         }),
     );
@@ -470,7 +490,7 @@ function normalizeChannels(config: AiConfig) {
             createModelChannel({
                 id: "default",
                 name: i18n.t("config.channels.defaultName"),
-                baseUrl: config.baseUrl || defaultConfig.baseUrl,
+                baseUrl: normalizeSub2apiChannelBaseUrl(config.baseUrl || defaultConfig.baseUrl),
                 apiKey: config.apiKey || "",
                 apiFormat: config.apiFormat || defaultConfig.apiFormat,
                 models: normalizeChannelModels([config.model, config.imageModel, config.videoModel, config.textModel, config.audioModel].map(modelOptionName)),
