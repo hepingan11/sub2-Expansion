@@ -1,10 +1,46 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarCheck2 } from 'lucide-react';
 import type { ECharts } from 'echarts';
 
 import { CheckInStats, InvitationStats, RechargeRewardStats, Sub2APIGroupRateSeries } from '../api';
 
 const rateChartColors = ['#2563eb', '#16a34a', '#dc2626', '#d18a2c', '#7c3aed', '#0891b2', '#4f46e5'];
+
+function useChartTheme() {
+  const [isDark, setIsDark] = useState(() => document.documentElement.dataset.theme === 'dark');
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const observer = new MutationObserver(() => setIsDark(root.dataset.theme === 'dark'));
+    setIsDark(root.dataset.theme === 'dark');
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
+
+  return useMemo(() => ({
+    text: isDark ? '#e5f0f2' : '#172b35',
+    muted: isDark ? '#afc3ca' : '#526771',
+    line: isDark ? 'rgba(197, 224, 232, 0.18)' : 'rgba(66, 93, 109, 0.2)',
+    tooltip: isDark ? '#1b2c34' : '#ffffff'
+  }), [isDark]);
+}
+
+function chartAxisStyles(theme: ReturnType<typeof useChartTheme>) {
+  return {
+    axisLabel: { color: theme.muted },
+    axisLine: { lineStyle: { color: theme.line } },
+    axisTick: { lineStyle: { color: theme.line } },
+    splitLine: { lineStyle: { color: theme.line } }
+  };
+}
+
+function chartTooltipStyle(theme: ReturnType<typeof useChartTheme>) {
+  return {
+    backgroundColor: theme.tooltip,
+    borderColor: theme.line,
+    textStyle: { color: theme.text }
+  };
+}
 
 function escapeTooltipHTML(value: string) {
   return value.replace(/[&<>"']/g, (character) => ({
@@ -51,6 +87,7 @@ function effectiveRateAt(points: { timestamp: number; rate: number }[], timestam
 
 export function RateLineChart({ series }: { series: Sub2APIGroupRateSeries[] }) {
   const chartRef = useRef<HTMLDivElement | null>(null);
+  const theme = useChartTheme();
 
   useEffect(() => {
     if (!chartRef.current || series.length === 0) {
@@ -73,9 +110,11 @@ export function RateLineChart({ series }: { series: Sub2APIGroupRateSeries[] }) 
       }
       chart = echarts.init(chartRef.current);
       chart.setOption({
+        textStyle: { color: theme.text },
         color: rateChartColors,
         tooltip: {
           trigger: 'axis',
+          ...chartTooltipStyle(theme),
           confine: true,
           extraCssText: 'max-height: 60vh; overflow-y: auto;',
           axisPointer: { type: 'line' },
@@ -99,13 +138,14 @@ export function RateLineChart({ series }: { series: Sub2APIGroupRateSeries[] }) 
             return `<div style="font-weight:600;margin-bottom:5px;">${formatRateChartTime(timestamp)}</div>${rows.join('')}`;
           }
         },
-        legend: { top: 0, type: 'scroll' },
+        legend: { top: 0, type: 'scroll', textStyle: { color: theme.muted } },
         grid: { left: 44, right: 18, top: 48, bottom: 36 },
-        xAxis: { type: 'time' },
+        xAxis: { type: 'time', ...chartAxisStyles(theme) },
         yAxis: {
           type: 'value',
           min: 'dataMin',
-          axisLabel: { formatter: '{value}x' }
+          ...chartAxisStyles(theme),
+          axisLabel: { formatter: '{value}x', color: theme.muted }
         },
         series: series.map((item) => ({
           name: `${item.groupName}${item.publicVisible ? ' · 公开' : ''}`,
@@ -122,7 +162,7 @@ export function RateLineChart({ series }: { series: Sub2APIGroupRateSeries[] }) 
       window.removeEventListener('resize', resize);
       chart?.dispose();
     };
-  }, [series]);
+  }, [series, theme]);
 
   if (series.length === 0) {
     return <div className="amount-stats-empty">暂无倍率变化数据</div>;
@@ -145,6 +185,7 @@ export function CheckInTrendChart({
   color: string;
 }) {
   const chartRef = useRef<HTMLDivElement | null>(null);
+  const theme = useChartTheme();
 
   useEffect(() => {
     if (!chartRef.current || daily.length === 0) {
@@ -159,18 +200,21 @@ export function CheckInTrendChart({
       }
       chart = echarts.init(chartRef.current);
       chart.setOption({
+        textStyle: { color: theme.text },
         color: [color],
-        tooltip: { trigger: 'axis' },
+        tooltip: { trigger: 'axis', ...chartTooltipStyle(theme) },
         grid: { left: 48, right: 18, top: 34, bottom: 34 },
         xAxis: {
           type: 'category',
           data: daily.map((item) => item.signDate.slice(5)),
-          boundaryGap: false
+          boundaryGap: false,
+          ...chartAxisStyles(theme)
         },
         yAxis: {
           type: 'value',
           minInterval: valueKey === 'users' ? 1 : 0,
-          axisLabel: { formatter: `{value}${unit}` }
+          ...chartAxisStyles(theme),
+          axisLabel: { formatter: `{value}${unit}`, color: theme.muted }
         },
         series: [{
           name: title,
@@ -188,7 +232,7 @@ export function CheckInTrendChart({
       window.removeEventListener('resize', resize);
       chart?.dispose();
     };
-  }, [color, daily, title, unit, valueKey]);
+  }, [color, daily, theme, title, unit, valueKey]);
 
   if (daily.length === 0) {
     return <div className="amount-stats-empty">暂无签到统计数据</div>;
@@ -207,6 +251,7 @@ export function CheckInTrendChart({
 
 export function RechargeRewardTrendChart({ daily }: { daily: RechargeRewardStats['daily'] }) {
   const chartRef = useRef<HTMLDivElement | null>(null);
+  const theme = useChartTheme();
 
   useEffect(() => {
     if (!chartRef.current || daily.length === 0) {
@@ -221,18 +266,25 @@ export function RechargeRewardTrendChart({ daily }: { daily: RechargeRewardStats
       }
       chart = echarts.init(chartRef.current);
       chart.setOption({
+        textStyle: { color: theme.text },
         color: ['#d97706'],
-        tooltip: { trigger: 'axis', valueFormatter: (value: number | string) => `${Number(value).toFixed(2)}` },
+        tooltip: {
+          trigger: 'axis',
+          ...chartTooltipStyle(theme),
+          valueFormatter: (value: number | string) => `${Number(value).toFixed(2)}`
+        },
         grid: { left: 48, right: 18, top: 34, bottom: 34 },
         xAxis: {
           type: 'category',
           data: daily.map((item) => item.rewardDate.slice(5)),
-          boundaryGap: false
+          boundaryGap: false,
+          ...chartAxisStyles(theme)
         },
         yAxis: {
           type: 'value',
           min: 0,
-          axisLabel: { formatter: '{value}' }
+          ...chartAxisStyles(theme),
+          axisLabel: { formatter: '{value}', color: theme.muted }
         },
         series: [{
           name: '返利金额',
@@ -250,7 +302,7 @@ export function RechargeRewardTrendChart({ daily }: { daily: RechargeRewardStats
       window.removeEventListener('resize', resize);
       chart?.dispose();
     };
-  }, [daily]);
+  }, [daily, theme]);
 
   return (
     <div className="recharge-reward-chart-card">
@@ -265,6 +317,7 @@ export function RechargeRewardTrendChart({ daily }: { daily: RechargeRewardStats
 
 export function InvitationTrendChart({ daily }: { daily: InvitationStats['daily'] }) {
   const chartRef = useRef<HTMLDivElement | null>(null);
+  const theme = useChartTheme();
 
   useEffect(() => {
     if (!chartRef.current || daily.length === 0) {
@@ -279,18 +332,30 @@ export function InvitationTrendChart({ daily }: { daily: InvitationStats['daily'
       }
       chart = echarts.init(chartRef.current);
       chart.setOption({
+        textStyle: { color: theme.text },
         color: ['#2563eb', '#d97706'],
-        tooltip: { trigger: 'axis' },
-        legend: { top: 0 },
+        tooltip: { trigger: 'axis', ...chartTooltipStyle(theme) },
+        legend: { top: 0, textStyle: { color: theme.muted } },
         grid: { left: 48, right: 48, top: 42, bottom: 34 },
         xAxis: {
           type: 'category',
           data: daily.map((item) => item.rewardDate.slice(5)),
-          boundaryGap: false
+          boundaryGap: false,
+          ...chartAxisStyles(theme)
         },
         yAxis: [
-          { type: 'value', minInterval: 1, axisLabel: { formatter: '{value} 人' } },
-          { type: 'value', min: 0, axisLabel: { formatter: '{value}' } }
+          {
+            type: 'value',
+            minInterval: 1,
+            ...chartAxisStyles(theme),
+            axisLabel: { formatter: '{value} 人', color: theme.muted }
+          },
+          {
+            type: 'value',
+            min: 0,
+            ...chartAxisStyles(theme),
+            axisLabel: { formatter: '{value}', color: theme.muted }
+          }
         ],
         series: [
           {
@@ -318,7 +383,7 @@ export function InvitationTrendChart({ daily }: { daily: InvitationStats['daily'
       window.removeEventListener('resize', resize);
       chart?.dispose();
     };
-  }, [daily]);
+  }, [daily, theme]);
 
   return (
     <section className="invitation-trend-chart-card">

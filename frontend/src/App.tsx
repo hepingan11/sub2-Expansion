@@ -16,6 +16,7 @@ import {
   KeyRound,
   LogOut,
   MessageCircle,
+  Moon,
   Pencil,
   Plus,
   RefreshCw,
@@ -27,6 +28,7 @@ import {
   Trophy,
   UserRound,
   UserPlus,
+  Sun,
   X
 } from 'lucide-react';
 import {
@@ -199,6 +201,28 @@ function lotteryUserDisplay(userName: string, userEmail: string) {
   return `${userName.trim() || '未设置名称'} · ${userEmail.trim() || '未设置邮箱'}`;
 }
 
+function ThemeToggle() {
+  const [isDark, setIsDark] = useState(() => window.localStorage.getItem('sub2-expansion-theme') === 'dark');
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+    window.localStorage.setItem('sub2-expansion-theme', isDark ? 'dark' : 'light');
+  }, [isDark]);
+
+  return (
+    <button
+      className="theme-toggle"
+      type="button"
+      aria-label={isDark ? '切换到浅色模式' : '切换到深色模式'}
+      aria-pressed={isDark}
+      onClick={() => setIsDark((value) => !value)}
+    >
+      {isDark ? <Sun size={17} /> : <Moon size={17} />}
+      <span>{isDark ? '浅色模式' : '深色模式'}</span>
+    </button>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -309,6 +333,7 @@ function UnifiedLogin({ onLogin }: { onLogin: (isAdmin: boolean) => void }) {
           <div className="brand-mark">
             <UserRound size={26} />
           </div>
+          <ThemeToggle />
         </div>
         <h1>用户登录</h1>
         <p>使用 Sub2API 账号密码登录，进入你的专属页面。</p>
@@ -561,10 +586,13 @@ function UserDashboard({ onLogout }: { onLogout: () => void }) {
             <h1>用户专属页面</h1>
           </div>
         </div>
-        <button className="ghost-btn" onClick={logout} type="button">
-          <LogOut size={18} />
-          退出
-        </button>
+        <div className="header-actions">
+          <ThemeToggle />
+          <button className="ghost-btn" onClick={logout} type="button">
+            <LogOut size={18} />
+            退出
+          </button>
+        </div>
       </header>
 
       {error && <div className="error-banner">{error}</div>}
@@ -1994,10 +2022,13 @@ function Dashboard({
           <span className="eyebrow">Daily Check-in Reward</span>
           <h1>{sectionTitle(activeSection)}</h1>
         </div>
-        <button className="ghost-btn" onClick={logout} title="退出登录">
-          <LogOut size={18} />
-          退出
-        </button>
+        <div className="header-actions">
+          <ThemeToggle />
+          <button className="ghost-btn" onClick={logout} title="退出登录">
+            <LogOut size={18} />
+            退出
+          </button>
+        </div>
       </header>
 
       {error && <div className="error-banner">{error}</div>}
